@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verdant Ledger — a tiny gardening game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: #1d2b1a; color: #f3ecd9; overflow: hidden; }
+  #app { width: 1280px; height: 720px; margin: 0 auto; position: relative; background: linear-gradient(#87b86b 0%, #5d8f4c 34%, #3f6b35 100%); }
+  header { display: flex; align-items: center; gap: 18px; padding: 14px 22px; background: rgba(24,38,20,.88); border-bottom: 3px solid #c9a86a; }
+  h1 { font-size: 30px; letter-spacing: 1px; color: #ffe9a8; white-space: nowrap; }
+  .cal { background: #f7efcf; color: #33401f; border-radius: 10px; padding: 6px 14px; text-align: center; min-width: 168px; box-shadow: 0 2px 0 #b39b5e; }
+  .cal b { font-size: 21px; } .cal span { display:block; font-size: 13px; }
+  .stat { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 7px 14px; font-size: 17px; white-space: nowrap; }
+  .stat b { color: #ffe9a8; }
+  #targetbar { flex: 1; height: 16px; background: rgba(0,0,0,.35); border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,.3); }
+  #targetfill { height: 100%; width: 0%; background: linear-gradient(90deg,#e8b64c,#ffe9a8); }
+  main { display: flex; gap: 16px; padding: 12px 22px; }
+  #garden { flex: 1; }
+  #beds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .bed { height: 120px; border-radius: 12px; background: linear-gradient(#6d4a2f,#54381f); border: 3px solid #3c2812; position: relative; cursor: pointer; box-shadow: inset 0 0 0 4px rgba(255,255,255,.05), 0 3px 6px rgba(0,0,0,.3); }
+  .bed:hover { border-color: #ffe9a8; }
+  .bed .soil { position:absolute; inset: 8px; border-radius: 8px; background: repeating-linear-gradient(90deg,#5d3f24 0 14px,#51351d 14px 28px); }
+  .bed.wet .soil { background: repeating-linear-gradient(90deg,#3d2812 0 14px,#33200e 14px 28px); }
+  .bed svg.plant { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%); }
+  .bed .tag { position: absolute; left: 8px; bottom: 6px; font-size: 13px; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 6px; }
+  .bed .drop { position: absolute; right: 8px; top: 6px; font-size: 13px; background: rgba(30,90,140,.8); padding: 2px 8px; border-radius: 6px; }
+  .bed .drops { position:absolute; inset:0; pointer-events:none; }
+  aside { width: 330px; display: flex; flex-direction: column; gap: 9px; }
+  .panel { background: rgba(24,38,20,.9); border: 2px solid #c9a86a; border-radius: 12px; padding: 9px 12px; }
+  .panel h2 { font-size: 16px; color: #ffe9a8; margin-bottom: 5px; }
+  .tools { display: flex; gap: 8px; }
+  button { font-family: inherit; cursor: pointer; border-radius: 9px; border: 2px solid #c9a86a; background: #2e4a26; color: #f3ecd9; padding: 6px 10px; font-size: 15px; }
+  button:hover { background: #3c6031; }
+  button.active { background: #e8b64c; color: #2b2110; border-color: #ffe9a8; font-weight: bold; }
+  .toolbtn { flex: 1; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .seeds { display:flex; gap:8px; margin-top:8px; }
+  .seedbtn { flex:1; font-size:13px; }
+  .invrow { display:flex; justify-content:space-between; font-size:13.5px; padding:1.5px 0; border-bottom: 1px dashed rgba(255,255,255,.15); }
+  .shoprow { display:flex; align-items:center; gap:8px; font-size:13.5px; padding:2px 0; }
+  .shoprow button { margin-left:auto; padding:4px 10px; font-size:14px; }
+  #msg { min-height: 36px; font-size: 14px; line-height: 1.3; }
+  #nextday { width:100%; font-size:18px; padding:9px; background:#e8b64c; color:#2b2110; font-weight:bold; }
+  .overlay { position:absolute; inset:0; background: rgba(16,26,13,.82); display:flex; align-items:center; justify-content:center; z-index:5; }
+  .card { background:#f7efcf; color:#33401f; border:4px solid #c9a86a; border-radius:18px; padding:34px 44px; text-align:center; max-width:640px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  .card h2 { font-size:44px; margin-bottom:10px; }
+  .card p { font-size:18px; line-height:1.5; margin-bottom:14px; }
+  .card button { font-size:20px; padding:12px 30px; background:#3f6b35; color:#fff; border-color:#2e4a26; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Verdant Ledger</h1>
+    <div class="cal"><b id="calday">Day 1</b><span id="calseason">Early Spring · Sunny</span></div>
+    <div class="stat">Coins <b id="coins">40</b></div>
+    <div class="stat">Goal <b>250 coins</b></div>
+    <div id="targetbar"><div id="targetfill"></div></div>
+    <div class="stat">Harvested <b id="harvested">0</b></div>
+  </header>
+  <main>
+    <section id="garden"><div id="beds"></div></section>
+    <aside>
+      <div class="panel"><h2>Tools</h2>
+        <div class="tools">
+          <button class="toolbtn active" id="tool-plant"><span>Plant</span></button>
+          <button class="toolbtn" id="tool-water">
+            <svg width="34" height="24" viewBox="0 0 34 24"><path d="M6 10 L14 4 L24 4 L24 18 L10 18 Z" fill="#7fb3d9" stroke="#2c5f7c" stroke-width="2"/><path d="M6 10 L1 6" stroke="#2c5f7c" stroke-width="3"/><path d="M24 8 q7 2 5 8" fill="none" stroke="#2c5f7c" stroke-width="2"/></svg>
+            <span>Watering Can</span></button>
+          <button class="toolbtn" id="tool-harvest"><span>Harvest</span></button>
+        </div>
+        <div class="seeds" id="seeds"></div>
+      </div>
+      <div class="panel"><h2>Inventory</h2><div id="inventory"></div></div>
+      <div class="panel"><h2>Seed Shop</h2><div id="shop"></div></div>
+      <div class="panel"><div id="msg">Pick a seed, plant it in a bed, keep the soil wet, and harvest when ripe.</div></div>
+      <button id="nextday">End Day →</button>
+    </aside>
+  </main>
+  <div class="overlay" id="title">
+    <div class="card"><h2>Verdant Ledger</h2>
+      <p>You have <b>14 days</b> of spring. Plant seeds, water them with your can, watch them grow through four stages, harvest and sell — reach <b>250 coins</b> before the season ends.</p>
+      <p>Carrots are quick, tomatoes steady, pumpkins slow but rich, sunflowers in between. Dry soil stalls growth.</p>
+      <button id="startbtn">Start Gardening</button></div>
+  </div>
+  <div class="overlay hidden" id="end">
+    <div class="card"><h2 id="endtitle">Season Complete</h2><p id="endtext"></p><button id="restartbtn">Play Again</button></div>
+  </div>
+</div>
+<script>
+'use strict';
+const CROPS = {
+  carrot:    { name:'Carrot',    seed:5,  sell:14, days:2, color:'#e8842c' },
+  tomato:    { name:'Tomato',    seed:9,  sell:26, days:3, color:'#d64541' },
+  sunflower: { name:'Sunflower', seed:12, sell:38, days:4, color:'#f2c94c' },
+  pumpkin:   { name:'Pumpkin',   seed:16, sell:58, days:5, color:'#e67e22' },
+};
+const STAGES = ['Seed','Sprout','Growing','Ripe'];
+const WEATHER = ['Sunny','Sunny','Breezy','Rainy','Sunny','Cloudy'];
+let S;
+function freshState(){
+  return { day:1, coins:40, tool:'plant', seed:'carrot', harvested:0, over:false,
+    seeds:{carrot:4,tomato:2,sunflower:1,pumpkin:1}, crops:{carrot:0,tomato:0,sunflower:0,pumpkin:0},
+    beds: Array.from({length:12},()=>({crop:null,age:0,wet:false})) };
+}
+function weather(){ return WEATHER[(S.day-1)%WEATHER.length]; }
+function season(){ return S.day<=5?'Early Spring':(S.day<=10?'Mid Spring':'Late Spring'); }
+function stageOf(b){ if(!b.crop) return -1; const d=CROPS[b.crop].days; return b.age>=d?3:(b.age>=Math.ceil(d/2)?2:(b.age>=1?1:0)); }
+function plantSVG(b){
+  const st=stageOf(b); if(st<0) return '';
+  const c=CROPS[b.crop].color;
+  if(st===0) return '<svg class="plant" width="60" height="40" viewBox="0 0 60 40"><ellipse cx="20" cy="26" rx="5" ry="3" fill="#c9a86a"/><ellipse cx="32" cy="30" rx="5" ry="3" fill="#c9a86a"/><ellipse cx="43" cy="25" rx="5" ry="3" fill="#c9a86a"/></svg>';
+  if(st===1) return '<svg class="plant" width="60" height="60" viewBox="0 0 60 60"><path d="M30 52 V30" stroke="#4e9a3d" stroke-width="4"/><ellipse cx="21" cy="27" rx="9" ry="5" fill="#6fbf57" transform="rotate(-25 21 27)"/><ellipse cx="39" cy="27" rx="9" ry="5" fill="#6fbf57" transform="rotate(25 39 27)"/></svg>';
+  if(st===2) return '<svg class="plant" width="76" height="76" viewBox="0 0 76 76"><path d="M38 68 V34" stroke="#3f7d2e" stroke-width="5"/><ellipse cx="24" cy="34" rx="13" ry="7" fill="#57a047" transform="rotate(-25 24 34)"/><ellipse cx="52" cy="34" rx="13" ry="7" fill="#57a047" transform="rotate(25 52 34)"/><ellipse cx="38" cy="22" rx="10" ry="6" fill="#6fbf57"/></svg>';
+  return '<svg class="plant" width="84" height="84" viewBox="0 0 84 84"><path d="M42 76 V40" stroke="#3f7d2e" stroke-width="5"/><ellipse cx="26" cy="40" rx="14" ry="7" fill="#57a047" transform="rotate(-25 26 40)"/><ellipse cx="58" cy="40" rx="14" ry="7" fill="#57a047" transform="rotate(25 58 40)"/><circle cx="42" cy="26" r="15" fill="'+c+'" stroke="#7a4a12" stroke-width="2"/><circle cx="42" cy="26" r="6" fill="rgba(255,255,255,.35)"/></svg>';
+}
+function dropsSVG(b){
+  if(!b.wet) return '';
+  return '<svg class="drops" width="100%" height="100%" viewBox="0 0 160 130" preserveAspectRatio="none"><g fill="#9fd3f2" opacity=".85"><circle cx="30" cy="26" r="3"/><circle cx="60" cy="16" r="3"/><circle cx="92" cy="24" r="3"/><circle cx="122" cy="15" r="3"/><circle cx="45" cy="40" r="2.5"/><circle cx="108" cy="38" r="2.5"/></g></svg>';
+}
+function render(){
+  document.getElementById('calday').textContent='Day '+S.day+' of 14';
+  document.getElementById('calseason').textContent=season()+' · '+weather();
+  document.getElementById('coins').textContent=S.coins;
+  document.getElementById('harvested').textContent=S.harvested;
+  document.getElementById('targetfill').style.width=Math.min(100,S.coins/250*100)+'%';
+  const bedsEl=document.getElementById('beds'); bedsEl.innerHTML='';
+  S.beds.forEach((b,i)=>{
+    const d=document.createElement('div'); d.className='bed'+(b.wet?' wet':'');
+    const st=stageOf(b);
+    d.innerHTML='<div class="soil"></div>'+dropsSVG(b)+plantSVG(b)+
+      (b.crop?'<div class="tag">'+CROPS[b.crop].name+' · '+STAGES[st]+'</div>':'<div class="tag">Empty bed</div>')+
+      (b.wet?'<div class="drop">wet</div>':'');
+    d.onclick=()=>clickBed(i); bedsEl.appendChild(d);
+  });
+  const seedsEl=document.getElementById('seeds'); seedsEl.innerHTML='';
+  Object.keys(CROPS).forEach(k=>{
+    const btn=document.createElement('button'); btn.className='seedbtn'+(S.seed===k?' active':'');
+    btn.textContent=CROPS[k].name+' ×'+S.seeds[k]; btn.onclick=()=>{S.seed=k;S.tool='plant';syncTools();render();};
+    seedsEl.appendChild(btn);
+  });
+  const inv=document.getElementById('inventory'); inv.innerHTML='';
+  Object.keys(CROPS).forEach(k=>{
+    const r=document.createElement('div'); r.className='invrow';
+    r.innerHTML='<span>'+CROPS[k].name+' — seeds / harvested</span><b>'+S.seeds[k]+' / '+S.crops[k]+'</b>'; inv.appendChild(r);
+  });
+  const shop=document.getElementById('shop'); shop.innerHTML='';
+  Object.keys(CROPS).forEach(k=>{
+    const r=document.createElement('div'); r.className='shoprow';
+    r.innerHTML='<span>'+CROPS[k].name+' seed — '+CROPS[k].seed+'c · sells '+CROPS[k].sell+'c</span>';
+    const btn=document.createElement('button'); btn.textContent='Buy'; btn.onclick=()=>buy(k); r.appendChild(btn); shop.appendChild(r);
+  });
+}
+function syncTools(){
+  ['plant','water','harvest'].forEach(t=>document.getElementById('tool-'+t).classList.toggle('active',S.tool===t));
+}
+function say(t){ document.getElementById('msg').textContent=t; }
+function clickBed(i){
+  if(S.over) return; const b=S.beds[i];
+  if(S.tool==='plant'){
+    if(b.crop){ say('That bed is already growing '+CROPS[b.crop].name+'.'); return; }
+    if(S.seeds[S.seed]<=0){ say('No '+CROPS[S.seed].name+' seeds left — buy more in the shop.'); return; }
+    S.seeds[S.seed]--; b.crop=S.seed; b.age=0; say('Planted '+CROPS[S.seed].name+'. Water it so it can grow.'); render();
+  } else if(S.tool==='water'){
+    b.wet=true; say('Watered bed '+(i+1)+'. Wet soil grows crops overnight.'); render();
+  } else {
+    if(!b.crop){ say('Nothing to harvest in that bed.'); return; }
+    if(stageOf(b)<3){ say(CROPS[b.crop].name+' is still '+STAGES[stageOf(b)].toLowerCase()+'. Wait for it to ripen.'); return; }
+    S.crops[b.crop]++; S.harvested++; S.coins+=CROPS[b.crop].sell;
+    say('Harvested '+CROPS[b.crop].name+' and sold it for '+CROPS[b.crop].sell+' coins.');
+    b.crop=null; b.age=0; b.wet=false; render(); checkEnd();
+  }
+}
+function buy(k){
+  if(S.over) return;
+  if(S.coins<CROPS[k].seed){ say('Not enough coins for a '+CROPS[k].name+' seed.'); return; }
+  S.coins-=CROPS[k].seed; S.seeds[k]++; say('Bought a '+CROPS[k].name+' seed for '+CROPS[k].seed+' coins.'); render();
+}
+function endDay(){
+  if(S.over) return;
+  const rainy = weather()==='Rainy';
+  S.beds.forEach(b=>{ if(b.crop && (b.wet||rainy)) b.age++; b.wet=false; });
+  S.day++;
+  if(S.day>14){ S.day=14; finish(S.coins>=250); return; }
+  say('Day '+S.day+' dawns ('+weather()+'). '+(rainy?'Rain watered every bed.':'Water your beds before nightfall.'));
+  render(); checkEnd();
+}
+function checkEnd(){ if(S.coins>=250) finish(true); }
+function finish(won){
+  S.over=true;
+  document.getElementById('endtitle').textContent=won?'A Bountiful Season!':'The Season Ends';
+  document.getElementById('endtext').textContent=won
+    ? 'You reached '+S.coins+' coins with '+S.harvested+' harvests. The ledger balances and the garden blooms.'
+    : 'Spring is over with '+S.coins+' coins and '+S.harvested+' harvests — short of the 250-coin goal. Plant earlier and keep every bed wet.';
+  document.getElementById('end').classList.remove('hidden'); render();
+}
+function start(){ S=freshState(); document.getElementById('title').classList.add('hidden'); document.getElementById('end').classList.add('hidden'); syncTools(); say('Day 1: plant your first seeds, then water them.'); render(); }
+['plant','water','harvest'].forEach(t=>document.getElementById('tool-'+t).onclick=()=>{S.tool=t;syncTools();say(t==='water'?'Watering can ready — click a bed to soak its soil.':(t==='harvest'?'Click a ripe crop to harvest and sell it.':'Choose a seed below, then click an empty bed.'));});
+document.getElementById('nextday').onclick=endDay;
+document.getElementById('startbtn').onclick=start;
+document.getElementById('restartbtn').onclick=start;
+function shotState(name){
+  S=freshState(); document.getElementById('title').classList.add('hidden');
+  if(name==='start'){ document.getElementById('title').classList.remove('hidden'); }
+  if(name==='play'||name==='shop'){
+    S.day=6; S.coins=132; S.harvested=7; S.tool='water';
+    S.seeds={carrot:3,tomato:2,sunflower:1,pumpkin:2}; S.crops={carrot:4,tomato:2,sunflower:1,pumpkin:0};
+    const plan=[['carrot',2,1],['tomato',3,1],['sunflower',2,0],['pumpkin',5,1],['carrot',0,1],['tomato',1,0],['sunflower',4,1],[null,0,0],['pumpkin',2,1],['carrot',2,0],['tomato',0,1],[null,0,0]];
+    S.beds=plan.map(p=>({crop:p[0],age:p[1],wet:!!p[2]}));
+    say('Day 6: the watering can is out — keep every bed wet so the ripe pumpkin and tomatoes sell tonight.');
+    if(name==='shop') say('Seed shop: pumpkins cost 16c and sell for 58c. Inventory on the right tracks every seed and harvest.');
+  }
+  if(name==='end'){ S.day=11; S.coins=268; S.harvested=16; S.crops={carrot:7,tomato:5,sunflower:2,pumpkin:2}; finish(true); return; }
+  syncTools(); render();
+}
+const q=new URLSearchParams(location.search);
+if(q.has('shot')) shotState(q.get('shot')); else { S=freshState(); syncTools(); render(); }
+</script>
+</body>
+</html>
